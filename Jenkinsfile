@@ -55,16 +55,16 @@ pipeline {
 
         stage('Deploy') {
             when {
-        expression {
-            return sh(
-                script: '''
-                    git fetch origin main
-                    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-                ''',
-                returnStatus: true
-            ) == 0
-        }
-    }
+                expression {
+                    return sh(
+                        script: '''
+                            git fetch origin main
+                            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+                        ''',
+                        returnStatus: true
+                    ) == 0
+                }
+            }
 
             steps {
                 echo 'Menyiapkan database dan deployment aplikasi'
@@ -148,37 +148,59 @@ pipeline {
             }
         }
 
+        stage('Checkout API Automation') {
+            when {
+                expression {
+                    return sh(
+                        script: '''
+                            git fetch origin main
+                            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+                        ''',
+                        returnStatus: true
+                    ) == 0
+                }
+            }
 
-
-stage('Checkout API Automation') {
-    steps {
-        dir('api-automation') {
-            git branch: 'main',
-                url: 'https://github.com/gibransyah1/java-api-automation.git'
+            steps {
+                dir('api-automation') {
+                    git branch: 'main',
+                        url: 'https://github.com/gibransyah1/java-api-automation.git'
+                }
+            }
         }
-    }
-}
 
+        stage('Run API Automation') {
+            when {
+                expression {
+                    return sh(
+                        script: '''
+                            git fetch origin main
+                            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+                        ''',
+                        returnStatus: true
+                    ) == 0
+                }
+            }
 
-stage('Run API Automation') {
-    steps {
-        echo 'Menjalankan Java REST Assured Automation...'
+            steps {
+                echo 'Menjalankan Java REST Assured Automation...'
 
-        sh '''
-            docker run --rm \
-                --network crud-network \
-                -v jenkins-lab_jenkins_home:/var/jenkins_home \
-                -w "$WORKSPACE/api-automation" \
-                maven:3.9-eclipse-temurin-17 \
-                mvn -B clean test \
-                -DbaseUrl=http://crud-rest-api:8080
-        '''
-    }
-}
+                sh '''
+                    docker run --rm \
+                        --network crud-network \
+                        -v jenkins-lab_jenkins_home:/var/jenkins_home \
+                        -w "$WORKSPACE/api-automation" \
+                        maven:3.9-eclipse-temurin-17 \
+                        mvn -B clean test \
+                        -DbaseUrl=http://crud-rest-api:8080
+                '''
+            }
+        }
 
     }
 
     post {
+
         success {
             echo 'CI/CD BERHASIL!'
         }
@@ -188,6 +210,45 @@ stage('Run API Automation') {
         }
 
         always {
+
+            // 1. Menyimpan hasil pengujian Allure
+            archiveArtifacts(
+                artifacts: 'api-automation/target/allure-results/**',
+                allowEmptyArchive: true
+            )
+
+            // 2. Membuat Allure Report jika hasil tersedia
+            script {
+                def allurePath = 'api-automation/target/allure-results'
+
+                def allureCheck = sh(
+                    script: """
+                        if [ -d '${allurePath}' ] && \
+                           [ -n "\$(find '${allurePath}' -type f -print -quit)" ]; then
+                            exit 0
+                        else
+                            exit 1
+                        fi
+                    """,
+                    returnStatus: true
+                )
+
+                if (allureCheck == 0) {
+                    allure([
+                        includeProperties: false,
+                        jdk: '',
+                        results: [[
+                            path: allurePath
+                        ]]
+                    ])
+
+                    echo 'Allure Report berhasil diproses.'
+                } else {
+                    echo 'Folder Allure Results kosong atau belum tersedia.'
+                }
+            }
+
+            // 3. Mengirim status build ke GitHub
             script {
                 try {
                     def commitSha = sh(
