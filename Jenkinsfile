@@ -169,33 +169,33 @@ pipeline {
             }
         }
 
-        stage('Run API Automation') {
-            when {
-                expression {
-                    return sh(
-                        script: '''
-                            git fetch origin main
-                            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-                        ''',
-                        returnStatus: true
-                    ) == 0
-                }
-            }
+       stage('Run API Automation') {
+    steps {
+        echo 'Menjalankan Java REST Assured Automation...'
 
-            steps {
-                echo 'Menjalankan Java REST Assured Automation...'
+        sh '''
+            docker run --rm \
+                --network crud-network \
+                -v jenkins-lab_jenkins_home:/var/jenkins_home \
+                -w "$WORKSPACE/api-automation" \
+                maven:3.9-eclipse-temurin-17 \
+                mvn -B clean test \
+                -DbaseUrl=http://crud-rest-api:8080
+        '''
 
-                sh '''
-                    docker run --rm \
-                        --network crud-network \
-                        -v jenkins-lab_jenkins_home:/var/jenkins_home \
-                        -w "$WORKSPACE/api-automation" \
-                        maven:3.9-eclipse-temurin-17 \
-                        mvn -B clean test \
-                        -DbaseUrl=http://crud-rest-api:8080
-                '''
-            }
-        }
+        sh '''
+            echo "=== CEK HASIL TEST ==="
+            ls -la api-automation/target || true
+
+            echo "=== CEK FOLDER ALLURE ==="
+            if [ -d api-automation/target/allure-results ]; then
+                ls -la api-automation/target/allure-results
+            else
+                echo "Folder allure-results belum dibuat."
+            fi
+        '''
+    }
+}
 
     }
 
