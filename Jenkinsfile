@@ -292,9 +292,10 @@ pipeline {
                     echo "Status GitHub berhasil dikirim: ${resultState}"
 
                 } catch (err) {
-                    echo "Gagal mengirim status ke GitHub: ${err}"
+                    echo "Gagal mengirim status ke GitHub blaba: ${err}"
                 }
             }
         }
     }
 }
+//test
