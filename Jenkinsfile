@@ -148,28 +148,18 @@ pipeline {
             }
         }
 
-        stage('Checkout API Automation') {
-            when {
-                expression {
-                    return sh(
-                        script: '''
-                            git fetch origin main
-                            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-                        ''',
-                        returnStatus: true
-                    ) == 0
-                }
-            }
+        stage('Checkout API Automation') {stage('Checkout API Automation') {
+    steps {
+        echo 'Mengambil repository Java API Automation...'
 
-            steps {
-                dir('api-automation') {
-                    git branch: 'main',
-                        url: 'https://github.com/gibransyah1/java-api-automation.git'
-                }
-            }
+        dir('api-automation') {
+            git branch: 'main',
+                url: 'https://github.com/gibransyah1/java-api-automation.git'
         }
+    }
+}
 
-       stage('Run API Automation') {
+      stage('Run API Automation') {
     steps {
         echo 'Menjalankan Java REST Assured Automation...'
 
@@ -188,6 +178,7 @@ pipeline {
             ls -la api-automation/target || true
 
             echo "=== CEK FOLDER ALLURE ==="
+
             if [ -d api-automation/target/allure-results ]; then
                 ls -la api-automation/target/allure-results
             else
