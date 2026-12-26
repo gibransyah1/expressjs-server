@@ -57,7 +57,7 @@ pipeline {
                 expression {
                     return sh(
                         script: '''
-                            git fetch origin main
+                            git fetch origin +refs/heads/main:refs/remotes/origin/main
                             test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
                         ''',
                         returnStatus: true
