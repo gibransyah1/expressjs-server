@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -148,46 +147,45 @@ pipeline {
             }
         }
 
-        stage('Checkout API Automation') {stage('Checkout API Automation') {
-    steps {
-        echo 'Mengambil repository Java API Automation...'
+        stage('Checkout API Automation') {
+            steps {
+                echo 'Mengambil repository Java API Automation...'
 
-        dir('api-automation') {
-            git branch: 'main',
-                url: 'https://github.com/gibransyah1/java-api-automation.git'
+                dir('api-automation') {
+                    git branch: 'main',
+                        url: 'https://github.com/gibransyah1/java-api-automation.git'
+                }
+            }
         }
-    }
-}
 
-      stage('Run API Automation') {
-    steps {
-        echo 'Menjalankan Java REST Assured Automation...'
+        stage('Run API Automation') {
+            steps {
+                echo 'Menjalankan Java REST Assured Automation...'
 
-        sh '''
-            docker run --rm \
-                --network crud-network \
-                -v jenkins-lab_jenkins_home:/var/jenkins_home \
-                -w "$WORKSPACE/api-automation" \
-                maven:3.9-eclipse-temurin-17 \
-                mvn -B clean test \
-                -DbaseUrl=http://crud-rest-api:8080
-        '''
+                sh '''
+                    docker run --rm \
+                        --network crud-network \
+                        -v jenkins-lab_jenkins_home:/var/jenkins_home \
+                        -w "$WORKSPACE/api-automation" \
+                        maven:3.9-eclipse-temurin-17 \
+                        mvn -B clean test \
+                        -DbaseUrl=http://crud-rest-api:8080
+                '''
 
-        sh '''
-            echo "=== CEK HASIL TEST ==="
-            ls -la api-automation/target || true
+                sh '''
+                    echo "=== CEK HASIL TEST ==="
+                    ls -la api-automation/target || true
 
-            echo "=== CEK FOLDER ALLURE ==="
+                    echo "=== CEK FOLDER ALLURE ==="
 
-            if [ -d api-automation/target/allure-results ]; then
-                ls -la api-automation/target/allure-results
-            else
-                echo "Folder allure-results belum dibuat."
-            fi
-        '''
-    }
-}
-
+                    if [ -d api-automation/target/allure-results ]; then
+                        ls -la api-automation/target/allure-results
+                    else
+                        echo "Folder allure-results belum dibuat."
+                    fi
+                '''
+            }
+        }
     }
 
     post {
@@ -300,4 +298,3 @@ pipeline {
         }
     }
 }
-// test webhook dan allure report
