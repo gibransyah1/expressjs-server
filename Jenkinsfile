@@ -111,7 +111,7 @@ pipeline {
 
                 dir('api-automation') {
                     git branch: 'main',
-                        url: 'https://github.com'
+                        url: 'https://github.com/gibransyah1/java-api-automation.git'
                 }
             }
         }
@@ -127,7 +127,7 @@ pipeline {
                         -w "$WORKSPACE/api-automation" \
                         maven:3.9-eclipse-temurin-17 \
                         mvn -B clean test \
-                        -DbaseUrl=http://docker.internal
+                        -DbaseUrl=http://host.docker.internal:8082
                 '''
 
                 sh '''
