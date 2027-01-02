@@ -25,8 +25,7 @@ pipeline {
             steps {
                 echo 'Memeriksa Node.js dan npm'
                 sh '''
-                    node --version
-                    npm --version
+                    docker run --rm node:20-alpine sh -c "node --version && npm --version"
                 '''
             }
         }
@@ -34,16 +33,27 @@ pipeline {
         stage('Install Dependencies') {
             steps {
                 echo 'Menginstall dependencies'
-                sh 'npm ci'
+                sh '''
+                    docker run --rm \
+                        -v jenkins-lab_jenkins_home:/var/jenkins_home \
+                        -w "$WORKSPACE" \
+                        node:20-alpine npm ci
+                '''
             }
         }
 
         stage('Run Tests') {
             steps {
                 echo 'Memeriksa sintaks aplikasi'
-                sh 'node --check app.js'
+                sh '''
+                    docker run --rm \
+                        -v jenkins-lab_jenkins_home:/var/jenkins_home \
+                        -w "$WORKSPACE" \
+                        node:20-alpine node --check app.js
+                '''
             }
         }
+
 
         stage('Build and Push Docker Image') {
             steps {
