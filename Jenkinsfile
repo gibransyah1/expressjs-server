@@ -8,7 +8,7 @@ pipeline {
     environment {
         APP_NAME = "crud-rest-api"
         APP_PORT = "8080"
-        GITHUB_REPO = "https://github.com/gibransyah1/expressjs-server"
+        GITHUB_REPO = "https://github.com"
         GITHUB_STATUS_CONTEXT = "ci/jenkins"
     }
 
@@ -45,10 +45,39 @@ pipeline {
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Build and Push Docker Image') {
             steps {
-                echo 'Membangun Docker image'
-                sh 'docker build -t crud-rest-api:latest .'
+                script {
+                    env.IMAGE_TAG = sh(
+                        script: 'git rev-parse --short=12 HEAD',
+                        returnStdout: true
+                    ).trim()
+                }
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'ghcr-push-token',
+                        usernameVariable: 'GHCR_USER',
+                        passwordVariable: 'GHCR_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        echo "$GHCR_TOKEN" | docker login ghcr.io \
+                            -u "$GHCR_USER" \
+                            --password-stdin
+
+                        docker build \
+                            -t ghcr.io/gibransyah1/crud-rest-api:$IMAGE_TAG \
+                            .
+
+                        docker push \
+                            ghcr.io/gibransyah1/crud-rest-api:$IMAGE_TAG
+
+                        docker logout ghcr.io
+                    '''
+                }
             }
         }
 
@@ -153,7 +182,7 @@ pipeline {
 
                 dir('api-automation') {
                     git branch: 'main',
-                        url: 'https://github.com/gibransyah1/java-api-automation.git'
+                        url: 'https://github.com'
                 }
             }
         }
@@ -165,11 +194,12 @@ pipeline {
                 sh '''
                     docker run --rm \
                         --network crud-network \
+                        --add-host=host.docker.internal:host-gateway \
                         -v jenkins-lab_jenkins_home:/var/jenkins_home \
                         -w "$WORKSPACE/api-automation" \
                         maven:3.9-eclipse-temurin-17 \
                         mvn -B clean test \
-                        -DbaseUrl=http://crud-rest-api:8080
+                        -DbaseUrl=http://host.docker.internal:8082
                 '''
 
                 sh '''
@@ -184,6 +214,30 @@ pipeline {
                         echo "Folder allure-results belum dibuat."
                     fi
                 '''
+            }
+        }
+
+        stage('Deploy to CentOS 8') {
+            when {
+                branch 'main'
+            }
+
+            steps {
+                script {
+                    sshagent(credentials: ['centos8-production-ssh']) {
+                        sh '''
+                            set -e
+
+                            ssh -o StrictHostKeyChecking=accept-new \
+                                -p 2222 \
+                                deployadmin@host.docker.internal \
+                                "cd /opt/crud-rest-api && \
+                                IMAGE_TAG=$IMAGE_TAG docker compose pull api && \
+                                IMAGE_TAG=$IMAGE_TAG docker compose up -d api && \
+                                docker compose ps"
+                        '''
+                    }
+                }
             }
         }
     }
@@ -244,7 +298,7 @@ pipeline {
                         script: 'git rev-parse HEAD',
                         returnStdout: true
                     ).trim()
-
+                    
                     def resultState =
                         currentBuild.currentResult == 'SUCCESS'
                             ? 'SUCCESS'
